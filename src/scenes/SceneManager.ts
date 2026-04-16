@@ -56,6 +56,8 @@ export interface SessionState {
  */
 export class SceneManager {
   private readonly stack: Scene[] = [];
+  /** Scenes that have finished onEnter and are safe to resize/update. */
+  private readonly ready: WeakSet<Scene> = new WeakSet();
 
   constructor(
     private readonly ctx: Omit<SceneContext, 'manager'>,
@@ -71,6 +73,7 @@ export class SceneManager {
   async replace(scene: Scene): Promise<void> {
     while (this.stack.length > 0) {
       const top = this.stack.pop()!;
+      this.ready.delete(top);
       top.onExit();
       this.root.removeChild(top.container);
     }
@@ -82,8 +85,13 @@ export class SceneManager {
     const from = this.current();
     this.stack.push(scene);
     this.root.addChild(scene.container);
-    scene.resize(this.ctx.app.renderer.width, this.ctx.app.renderer.height);
+    // Scenes build their display hierarchy inside onEnter, so calling
+    // resize() before onEnter would dereference uninitialised fields.
+    // Let the scene lay itself out at the end of onEnter(), then we
+    // forward any subsequent window resizes via SceneManager.resize().
     await scene.onEnter({ ...this.ctx, manager: this });
+    this.ready.add(scene);
+    scene.resize(this.ctx.app.renderer.width, this.ctx.app.renderer.height);
     this.ctx.bus.emit('scene:change', {
       from: from?.name ?? null,
       to: scene.name,
@@ -94,6 +102,7 @@ export class SceneManager {
   pop(): void {
     const top = this.stack.pop();
     if (!top) return;
+    this.ready.delete(top);
     top.onExit();
     this.root.removeChild(top.container);
     const next = this.current();
@@ -103,18 +112,22 @@ export class SceneManager {
     });
   }
 
-  /** Forward update to the current scene only. */
+  /** Forward update to the current scene only (once it's ready). */
   update(dt: number, totalTime: number): void {
-    this.current()?.update(dt, totalTime);
+    const s = this.current();
+    if (s && this.ready.has(s)) s.update(dt, totalTime);
   }
 
-  /** Forward render hook to the current scene only. */
+  /** Forward render hook to the current scene only (once it's ready). */
   render(dt: number, totalTime: number): void {
-    this.current()?.render?.(dt, totalTime);
+    const s = this.current();
+    if (s && this.ready.has(s)) s.render?.(dt, totalTime);
   }
 
-  /** Propagate resize to every scene in the stack (they may all have UI). */
+  /** Propagate resize to every ready scene in the stack. */
   resize(width: number, height: number): void {
-    for (const s of this.stack) s.resize(width, height);
+    for (const s of this.stack) {
+      if (this.ready.has(s)) s.resize(width, height);
+    }
   }
 }
