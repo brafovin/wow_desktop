@@ -1,0 +1,36 @@
+{
+  "name": "naval-warfare",
+  "productName": "Naval Warfare",
+  "version": "0.1.0",
+  "description": "A 2D top-down naval warfare strategy game inspired by World of Warships.",
+  "main": "dist-electron/main.js",
+  "author": {
+    "name": "Naval Warfare Team",
+    "email": "dev@navalwarfare.local"
+  },
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "dev:electron": "npm run build:electron && concurrently -k \"vite\" \"wait-on tcp:5173 && electron .\"",
+    "build": "tsc --noEmit && vite build && npm run build:electron",
+    "build:electron": "tsc -p electron/tsconfig.json",
+    "preview": "vite preview",
+    "start": "electron .",
+    "dist": "npm run build && electron-builder",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "howler": "^2.2.4",
+    "pixi.js": "^8.2.6"
+  },
+  "devDependencies": {
+    "@types/howler": "^2.2.11",
+    "@types/node": "^20.12.12",
+    "concurrently": "^8.2.2",
+    "electron": "^31.0.1",
+    "electron-builder": "^24.13.3",
+    "typescript": "^5.4.5",
+    "vite": "^5.2.11",
+    "wait-on": "^7.2.0"
+  }
+}
